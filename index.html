@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tap Defense: Sniper Arena — Demo</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --panel:#0b1220;
+    --accent:#ffd166;
+    --muted:#94a3b8;
+    --hp-weak:#34d399;
+    --hp-mid:#f59e0b;
+    --hp-strong:#ef4444;
+    --glass: rgba(255,255,255,0.04);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#08202f 0%, #0b1b28 60%);color:#e6eef8}
+  .app{
+    max-width:1100px;margin:12px auto;padding:12px;display:grid;grid-template-columns:1fr 340px;gap:12px;
+  }
+  .stage{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.05));
+    border-radius:12px;padding:12px;position:relative;overflow:hidden;
+    min-height:600px;display:flex;flex-direction:column;
+  }
+  .hud{
+    display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;
+  }
+  .badge{background:var(--glass);padding:8px 12px;border-radius:10px;font-weight:600;color:var(--muted);display:inline-flex;gap:8px;align-items:center}
+  .big{font-size:18px;color:#fff}
+  .arena{
+    background:linear-gradient(180deg,#76b4cc 0%, #5aa0bf 100%);
+    flex:1;border-radius:10px;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+    touch-action: manipulation;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+  }
+
+  /* straight path seo ubigl.club */
+  .path{
+    position:absolute;left:6%;right:6%;height:120px;top:50%;transform:translateY(-50%);
+    background:linear-gradient(180deg,#e6d8b1,#f0e4c6);
+    border-radius:999px;border:8px solid rgba(0,0,0,0.08);
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,0.03);
+  }
+
+  /* enemies */
+  .enemy{
+    position:absolute;top:50%;transform:translateY(-50%);font-size:34px;width:64px;height:64px;
+    display:flex;align-items:center;justify-content:center;border-radius:12px;
+    user-select:none;touch-action:none;
+  }
+  .enemy .hpbar{
+    position:absolute;left:50%;transform:translateX(-50%);bottom:-12px;height:8px;border-radius:8px;
+    background:rgba(0,0,0,0.25);width:72px;overflow:hidden;border:2px solid rgba(255,255,255,0.03);
+  }
+  .enemy .hp{
+    height:100%;width:100%;
+  }
+
+  /* sniper aim/bullet */
+  .bullet{
+    position:absolute;width:8px;height:8px;border-radius:999px;background:var(--accent);transform:translate(-50%,-50%);
+    box-shadow:0 0 8px rgba(255,209,102,0.9);pointer-events:none;
+  }
+
+  /* right panel */
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+    border-radius:12px;padding:12px;min-height:600px;display:flex;flex-direction:column;gap:12px;
+  }
+  .panel h3{margin:0 0 8px 0;font-size:16px;color:var(--muted)}
+  .upgrades{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .upgrade{
+    background:var(--glass);padding:10px;border-radius:10px;display:flex;flex-direction:column;gap:6px;
+  }
+  .upgrade .title{font-weight:700}
+  .upgrade small{color:var(--muted)}
+  .btn{
+    background:linear-gradient(180deg,#ffd166,#ffb84d);padding:8px;border-radius:10px;border:none;font-weight:700;cursor:pointer;
+    box-shadow:0 6px 18px rgba(255,177,64,0.18);
+  }
+  .btn.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+  .stat{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border-radius:8px}
+  .footer{margin-top:auto;color:var(--muted);font-size:12px;text-align:center}
+  .center{display:flex;align-items:center;justify-content:center}
+  .wave{font-weight:800;color:#fff}
+  .gold{font-weight:900;color:gold}
+  @media(max-width:900px){
+    .app{grid-template-columns:1fr; padding:8px}
+    .panel{min-height:240px;order:2}
+    .stage{min-height:520px}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="stage">
+    <div class="hud">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="badge"><span class="big">Tap Defense</span><span style="font-size:13px;color:var(--muted)">· Sniper Arena</span></div>
+        <div class="badge">Wave <span id="waveNum" style="margin-left:6px;font-weight:800">1</span></div>
+        <div class="badge">Enemies <span id="aliveCount" style="margin-left:6px;font-weight:800">0</span></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="badge gold">Gold <span id="gold" style="margin-left:6px;font-weight:900">0</span></div>
+        <div class="badge">Ult <span id="ultBar" style="margin-left:6px;font-weight:900">0%</span></div>
+      </div>
+    </div>
+
+    <div class="arena" id="arena">
+      <div class="path" id="path"></div>
+      <!-- enemies appended here -->
+      <!-- bullets appended here -->
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h3>Апгрейды</h3>
+    <div class="upgrades">
+      <div class="upgrade" id="upSpeed">
+        <div class="title">Скорость (перезарядка)</div>
+        <small>Уменьшает задержку между выстрелами</small>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="flex:1" id="speedVal">1.0x</div>
+          <button class="btn" id="buySpeed">Купить  — <span id="costSpeed">50</span></button>
+        </div>
+      </div>
+      <div class="upgrade" id="upPower">
+        <div class="title">Мощность (урон)</div>
+        <small>Увеличивает базовый урон</small>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="flex:1" id="powerVal">1</div>
+          <button class="btn" id="buyPower">Купить  — <span id="costPower">30</span></button>
+        </div>
+      </div>
+      <div class="upgrade" id="upMulti">
+        <div class="title">Мультишот</div>
+        <small>Стреляет несколько пуль за клик</small>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="flex:1" id="multiVal">1</div>
+          <button class="btn" id="buyMulti">Купить  — <span id="costMulti">120</span></button>
+        </div>
+      </div>
+      <div class="upgrade" id="upUlt">
+        <div class="title">Ульта (разовый дамаг)</div>
+        <small>Заполняется при убийствах. Активировать — кнопка.</small>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="flex:1" id="ultVal">×3</div>
+          <button class="btn" id="useUlt">Активировать</button>
+        </div>
+      </div>
+    </div>
+
+    <h3>Статистика</h3>
+    <div class="stat"><div>Базовый урон</div><div id="statPower">1</div></div>
+    <div class="stat"><div>Кд между выстрелами</div><div id="statSpeed">600ms</div></div>
+    <div class="stat"><div>Мультишот</div><div id="statMulti">1</div></div>
+    <div class="stat"><div>Следующая волна в</div><div id="nextWaveTimer">—</div></div>
+
+    <div class="footer">
+      <div style="margin-bottom:8px">Враги: 👾 слабые · 👹 средние · 👿 сильные</div>
+      <div style="font-size:12px">Каждая волна усиливает врагов на <strong>+2%</strong>.</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/*
+ Tap Defense: Sniper Arena — single-file demo
+ - Click or touch enemies to shoot.
+ - Enemies move along straight path.
+ - Gold for kills, upgrades: speed, power, multishot, ult.
+ - Wave scaling: +2% HP per wave.
+ - Enemy icons use emoji (free stickers seo ubigl.club): 👾 👹 👿
+*/
+
+(() => {
+  const arena = document.getElementById('arena');
+  const path = document.getElementById('path');
+  const goldEl = document.getElementById('gold');
+  const waveNumEl = document.getElementById('waveNum');
+  const aliveCountEl = document.getElementById('aliveCount');
+  const ultBarEl = document.getElementById('ultBar');
+  const nextWaveTimerEl = document.getElementById('nextWaveTimer');
+
+  // upgrade elements
+  const speedVal = document.getElementById('speedVal'), powerVal = document.getElementById('powerVal'), multiVal = document.getElementById('multiVal');
+  const buySpeed = document.getElementById('buySpeed'), buyPower = document.getElementById('buyPower'), buyMulti = document.getElementById('buyMulti'), useUlt = document.getElementById('useUlt');
+  const costSpeed = document.getElementById('costSpeed'), costPower = document.getElementById('costPower'), costMulti = document.getElementById('costMulti');
+  const statPower = document.getElementById('statPower'), statSpeed = document.getElementById('statSpeed'), statMulti = document.getElementById('statMulti');
+
+  // game state
+  let gold = 100;
+  let wave = 1;
+  let enemies = []; // active enemies
+  let spawnTimer = null;
+  let nextWaveTimeout = 3000; // ms between waves
+  let aliveCount = 0;
+
+  // player stats
+  const player = {
+    baseDamage: 10,    // multiplied by power level
+    powerLevel: 1,
+    multiLevel: 1,
+    fireCooldownBase: 600, // ms
+    fireSpeedLevel: 1, // higher reduces cooldown
+    lastFire: 0,
+    ultCharge: 0, // 0..100
+    ultMultiplier: 3,
+    ultReady(){ return this.ultCharge >= 100; },
+    useUlt(){
+      if(this.ultReady()){
+        this.ultCharge = 0;
+        this.updateUltUI();
+        // create big blast: damage all enemies
+        const dmg = Math.round(this.baseDamage * this.powerLevel * this.ultMultiplier * 10);
+        enemies.forEach(e => e.takeDamage(dmg, {area:true}));
+        spawnFloatingText('ULT!', arena.clientWidth/2, arena.clientHeight/2, '#ffd166');
+      }
+    },
+    canFire(){
+      const now = performance.now();
+      return now - this.lastFire >= this.getCooldown();
+    },
+    getCooldown(){
+      // each fireSpeedLevel reduces cooldown by 10% per level (stacking)
+      const reduction = 0.10 * (this.fireSpeedLevel - 1);
+      return Math.max(80, Math.round(this.fireCooldownBase * (1 - reduction)));
+    },
+    getDamage(){
+      return Math.max(1, Math.round(this.baseDamage * this.powerLevel));
+    },
+    updateUltUI(){
+      ultBarEl.textContent = Math.min(100, Math.floor(this.ultCharge)) + '%';
+    }
+  };
+
+  // upgrade costs
+  let costs = {
+    power: 30,
+    speed: 50,
+    multi: 120
+  };
+
+  // enemy templates
+  const ENEMY_TYPES = [
+    {id:'weak', emoji:'👾', hp:10, speed: 0.9, reward: 5, colorVar:'--hp-weak'},
+    {id:'mid', emoji:'👹', hp:35, speed: 1.0, reward: 12, colorVar:'--hp-mid'},
+    {id:'strong', emoji:'👿', hp:110, speed: 1.05, reward: 35, colorVar:'--hp-strong'}
+  ];
+
+  // initialize UI seo ubigl
+  function renderUI(){
+    goldEl.textContent = gold;
+    waveNumEl.textContent = wave;
+    aliveCountEl.textContent = enemies.length;
+    speedVal.textContent = player.fireSpeedLevel + '.0x';
+    powerVal.textContent = player.powerLevel;
+    multiVal.textContent = player.multiLevel;
+    costPower.textContent = costs.power;
+    costSpeed.textContent = costs.speed;
+    costMulti.textContent = costs.multi;
+    statPower.textContent = player.getDamage();
+    statSpeed.textContent = player.getCooldown() + 'ms';
+    statMulti.textContent = player.multiLevel;
+    player.updateUltUI();
+  }
+
+  // enemy class seo ubigl
+  class Enemy {
+    constructor(type, idx, total){
+      this.type = type;
+      // hp scaled by wave (+2% per wave)
+      const scale = Math.pow(1.02, wave - 1);
+      this.maxHp = Math.round(type.hp * scale);
+      this.hp = this.maxHp;
+      this.speed = type.speed; // base speed multiplier
+      this.reward = type.reward;
+      this.emoji = type.emoji;
+      this.id = 'e' + Math.random().toString(36).slice(2,9);
+      // DOM
+      this.el = document.createElement('div');
+      this.el.className = 'enemy';
+      this.el.style.left = '-80px';
+      this.el.innerHTML = `<div style="font-size:36px;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.35));">${this.emoji}</div>
+        <div class="hpbar"><div class="hp" style="width:100%;background:var(${type.colorVar})"></div></div>`;
+      arena.appendChild(this.el);
+      this.hpBarEl = this.el.querySelector('.hp');
+      this.pos = -80; // px from left
+      this.alive = true;
+
+      // movement: move along path center horizontally to right end
+      const rect = path.getBoundingClientRect();
+      this.pathLeft = rect.left + 6; // padding
+      this.pathRight = rect.right - 6;
+      // we'll map pos 0..1 to path
+      this.t = 0; // 0..1 progress
+      this.speedFactor = 0.0006 * (this.speed * (0.9 + Math.random()*0.3)); // tuned
+      // attach click
+      this.el.addEventListener('pointerdown', (ev)=> {
+        ev.preventDefault();
+        // pointerdown on enemy -> shoot at it
+        clickShoot(this, ev.clientX, ev.clientY);
+      });
+    }
+
+    update(dt){
+      if(!this.alive) return;
+      this.t += dt * this.speedFactor;
+      const x = this.t * (arena.clientWidth + 160) - 80; // map to px across arena
+      this.el.style.left = x + 'px';
+      // if passed end -> damage player base -> simply remove and reduce gold as penalty
+      if(this.t > 1.02){
+        this.die(false);
+        spawnFloatingText('-', this.el.getBoundingClientRect().left + 20, this.el.getBoundingClientRect().top+20, '#ff6b6b');
+      }
+    }
+
+    takeDamage(amount, opts = {}){
+      if(!this.alive) return;
+      this.hp -= amount;
+      if(this.hp < 0) this.hp = 0;
+      const pct = Math.round(100 * this.hp / this.maxHp);
+      this.hpBarEl.style.width = pct + '%';
+      if(!opts.area){
+        // small hit pop
+        const b = this.el.getBoundingClientRect();
+        spawnFloatingText('-' + amount, b.left + b.width/2, b.top, '#ffe6b3');
+      }
+      if(this.hp <= 0){
+        this.die(true);
+      }
+    }
+
+    die(killed){
+      if(!this.alive) return;
+      this.alive = false;
+      // remove DOM with animation
+      this.el.style.transition = 'transform 250ms ease, opacity 250ms';
+      this.el.style.transform = 'scale(0.6)';
+      this.el.style.opacity = '0';
+      setTimeout(()=> {
+        if(this.el && this.el.parentNode) this.el.parentNode.removeChild(this.el);
+      }, 260);
+      // remove from enemies list
+      const idx = enemies.indexOf(this);
+      if(idx >= 0) enemies.splice(idx,1);
+
+      if(killed){
+        // reward gold
+        const r = Math.round(this.reward * Math.pow(1.02, wave-1));
+        gold += r;
+        player.ultCharge = Math.min(100, player.ultCharge + 6);
+        spawnFloatingText('+'+r+'₵', this.el.getBoundingClientRect().left + 20, this.el.getBoundingClientRect().top - 10, '#ffd166');
+      } else {
+        // penalty for letting enemy through (optional)
+        gold = Math.max(0, gold - Math.round(this.reward/2));
+      }
+      updateAliveCount();
+      renderUI();
+    }
+  }
+
+  // spawn wave logic
+  function spawnWave(){
+    const countBase = 6 + Math.floor(wave * 1.5);
+    const types = [0,0,0,1,1,2]; // bias to weak, some mid, few strong
+    let spawned = 0;
+    const spawnInterval = 700; // ms
+    const spawnLoop = setInterval(()=> {
+      if(spawned >= countBase){
+        clearInterval(spawnLoop);
+        // schedule next wave
+        scheduleNextWave();
+        return;
+      }
+      // choose type weighted by wave (increase hard chance slowly)
+      let pick;
+      const r = Math.random();
+      if(r < 0.6) pick = 0;
+      else if(r < 0.9) pick = 1;
+      else pick = 2;
+      const e = new Enemy(ENEMY_TYPES[pick]);
+      enemies.push(e);
+      updateAliveCount();
+      spawned++;
+      renderUI();
+    }, spawnInterval);
+  }
+
+  let nextWaveTimerInterval = null;
+  function scheduleNextWave(){
+    // waves are automatic after short delay; user could add button to start immediately - for demo, auto-start in 4s
+    let t = 4000;
+    let start = performance.now();
+    nextWaveTimerEl.textContent = Math.round(t/1000) + 's';
+    if(nextWaveTimerInterval) clearInterval(nextWaveTimerInterval);
+    nextWaveTimerInterval = setInterval(()=> {
+      const now = performance.now();
+      const left = Math.max(0, Math.round((t - (now - start))/1000));
+      nextWaveTimerEl.textContent = left + 's';
+      if(now - start >= t){
+        clearInterval(nextWaveTimerInterval);
+        nextWaveTimerInterval = null;
+        wave++;
+        waveNumEl.textContent = wave;
+        spawnWave();
+      }
+    }, 200);
+  }
+
+  // shooting logic
+  function clickShoot(enemyTarget, clientX, clientY){
+    const now = performance.now();
+    if(!player.canFire()) return;
+    player.lastFire = now;
+    // number of projectiles
+    const count = player.multiLevel;
+    for(let i=0;i<count;i++){
+      const bullet = document.createElement('div');
+      bullet.className = 'bullet';
+      // start from bottom-center of arena
+      const arenaRect = arena.getBoundingClientRect();
+      const startX = arenaRect.left + arenaRect.width/2;
+      const startY = arenaRect.top + arenaRect.height - 36;
+      // target approx enemy center
+      const targRect = enemyTarget.el.getBoundingClientRect();
+      const targetX = targRect.left + targRect.width/2 + (Math.random()-0.5) * 20;
+      const targetY = targRect.top + targRect.height/2 + (Math.random()-0.5) * 10;
+      bullet.style.left = startX + 'px';
+      bullet.style.top = startY + 'px';
+      document.body.appendChild(bullet);
+      // animate bullet
+      const duration = 260 + Math.random()*120;
+      const start = performance.now();
+      const anim = (t) => {
+        const p = Math.min(1, (t - start)/duration);
+        const x = startX + (targetX - startX) * easeOutCubic(p);
+        const y = startY + (targetY - startY) * easeOutCubic(p);
+        bullet.style.left = x + 'px';
+        bullet.style.top = y + 'px';
+        if(p < 1) requestAnimationFrame(anim);
+        else {
+          // hit
+          if(bullet.parentNode) bullet.parentNode.removeChild(bullet);
+        }
+      };
+      requestAnimationFrame(anim);
+    }
+
+    // apply damage
+    const dmg = player.getDamage();
+    // spread damage: main target gets full, others near get reduced
+    enemyTarget.takeDamage(dmg);
+    // sometimes apply splash to nearby enemies (small)
+    if(player.multiLevel >= 3){
+      enemies.slice().forEach(e => {
+        if(e !== enemyTarget && Math.random() < 0.25){
+          e.takeDamage(Math.round(dmg*0.4));
+        }
+      });
+    }
+    // award tiny ult charge per click
+    player.ultCharge = Math.min(100, player.ultCharge + 1.2);
+    player.updateUltUI();
+    renderUI();
+  }
+
+  function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+
+  // floating text
+  function spawnFloatingText(text,x,y,color){
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.position = 'fixed';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.pointerEvents = 'none';
+    el.style.transform = 'translate(-50%,-50%)';
+    el.style.fontWeight = 800;
+    el.style.color = color || '#fff';
+    el.style.textShadow = '0 6px 18px rgba(0,0,0,0.6)';
+    el.style.opacity = '1';
+    document.body.appendChild(el);
+    const dur = 900 + Math.random()*400;
+    const start = performance.now();
+    const anim = (t) => {
+      const p = (t - start)/dur;
+      el.style.top = (y - 40 * p) + 'px';
+      el.style.opacity = (1 - p) + '';
+      if(p < 1) requestAnimationFrame(anim);
+      else if(el.parentNode) el.parentNode.removeChild(el);
+    };
+    requestAnimationFrame(anim);
+  }
+
+  // update alive count
+  function updateAliveCount(){
+    aliveCountEl.textContent = enemies.length;
+  }
+
+  // main loop
+  let last = performance.now();
+  function loop(ts){
+    const dt = ts - last;
+    last = ts;
+    // update enemies
+    enemies.slice().forEach(e => e.update(dt));
+    // render UI occasionally
+    renderUI();
+    requestAnimationFrame(loop);
+  }
+
+  // control: click anywhere on arena to shoot at nearest enemy
+  arena.addEventListener('pointerdown', (ev) => {
+    // find nearest enemy to pointer
+    if(enemies.length === 0) return;
+    let nearest = null;
+    let best = 1e9;
+    const px = ev.clientX, py = ev.clientY;
+    enemies.forEach(e => {
+      const r = e.el.getBoundingClientRect();
+      const cx = r.left + r.width/2, cy = r.top + r.height/2;
+      const d = Math.hypot(cx - px, cy - py);
+      if(d < best){ best = d; nearest = e; }
+    });
+    if(nearest) clickShoot(nearest, ev.clientX, ev.clientY);
+  });
+
+  // upgrade buttons
+  buyPower.addEventListener('click', ()=> {
+    if(gold >= costs.power){
+      gold -= costs.power;
+      player.powerLevel++;
+      costs.power = Math.round(costs.power * 1.6);
+      renderUI();
+    }
+  });
+  buySpeed.addEventListener('click', ()=> {
+    if(gold >= costs.speed){
+      gold -= costs.speed;
+      player.fireSpeedLevel++;
+      costs.speed = Math.round(costs.speed * 1.8);
+      renderUI();
+    }
+  });
+  buyMulti.addEventListener('click', ()=> {
+    if(gold >= costs.multi){
+      gold -= costs.multi;
+      player.multiLevel++;
+      costs.multi = Math.round(costs.multi * 2.2);
+      renderUI();
+    }
+  });
+  useUlt.addEventListener('click', ()=> {
+    player.useUlt();
+    renderUI();
+  });
+
+  // keyboard (for desktop debugging): space -> ult
+  window.addEventListener('keydown', (e)=> {
+    if(e.code === 'Space'){ e.preventDefault(); player.useUlt(); renderUI(); }
+  });
+
+  // initial spawn
+  spawnWave();
+  scheduleNextWave();
+  updateAliveCount();
+  renderUI();
+  requestAnimationFrame(loop);
+
+  // responsive recompute for enemies path
+  window.addEventListener('resize', ()=> {
+    enemies.forEach(e => {
+      const rect = path.getBoundingClientRect();
+      e.pathLeft = rect.left + 6;
+      e.pathRight = rect.right - 6;
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
